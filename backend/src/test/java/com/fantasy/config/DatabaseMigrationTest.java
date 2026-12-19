@@ -19,7 +19,7 @@ class DatabaseMigrationTest {
                 .locations("classpath:db/migration")
                 .load();
 
-        assertEquals(27, flyway.migrate().migrationsExecuted);
+        assertEquals(28, flyway.migrate().migrationsExecuted);
 
         try (var connection = DriverManager.getConnection(url, "sa", "")) {
             var metadata = connection.getMetaData();
@@ -57,6 +57,7 @@ class DatabaseMigrationTest {
             assertTrue(hasTable(metadata, "WAIVER_PLAN_PROGRESS"));
             assertTrue(hasTable(metadata, "LEAGUE_TRANSFER_WINDOW_CANONICAL_ORDER"));
             assertTrue(hasTable(metadata, "PLAYER_FIXTURE_STATS"));
+            assertTrue(hasColumn(metadata, "LEAGUE_PLAYER_POINTS_ADJUSTMENTS", "POINTS_ADJUSTMENT"));
             assertTrue(hasColumn(metadata, "PLAYER_FIXTURE_STATS", "GOALS_CONCEDED_AT_RED_CARD"));
             assertTrue(hasColumn(metadata, "PLAYER_GAMEWEEK_STATS", "GOALS_CONCEDED_AT_RED_CARD"));
             assertTrue(hasTable(metadata, "LEAGUE_TRANSFER_WINDOW_AUTO_USERS"));

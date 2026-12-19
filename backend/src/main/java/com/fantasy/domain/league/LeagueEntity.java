@@ -72,6 +72,23 @@ public class LeagueEntity {
     @Column(name = "penalty_adjustment", nullable = false)
     private Map<String, Integer> playerPenaltyAdjustments = new HashMap<>();
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "league_player_points_adjustments", joinColumns = @JoinColumn(name = "league_id"))
+    @MapKeyColumn(name = "player_gameweek_key", length = 32)
+    @Column(name = "points_adjustment", nullable = false)
+    private Map<String, Integer> playerPointsAdjustments = new HashMap<>();
+
+    public int pointsAdjustment(int playerId, int gameweek) {
+        if (playerPointsAdjustments.isEmpty()) return 0;
+        return playerPointsAdjustments.getOrDefault(playerGameweekKey(playerId, gameweek), 0);
+    }
+
+    void setPointsAdjustment(int playerId, int gameweek, int adjustment) {
+        String key = playerGameweekKey(playerId, gameweek);
+        if (adjustment == 0) playerPointsAdjustments.remove(key);
+        else playerPointsAdjustments.put(key, adjustment);
+    }
+
     public LeagueEntity() {}
 
     public LeagueEntity(String name, String leagueCode, UserEntity admin, List<UserEntity> users) {

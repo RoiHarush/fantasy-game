@@ -39,6 +39,7 @@ public class SeasonResetService {
             "league_transfer_actions",
             "waiver_preferences",
             "waiver_plan_progress",
+            "league_player_points_adjustments",
             "league_player_penalty_adjustments",
             "league_player_assist_adjustments",
             "league_locked_players",

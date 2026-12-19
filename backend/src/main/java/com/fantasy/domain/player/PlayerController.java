@@ -45,8 +45,9 @@ public class PlayerController {
     }
 
     @GetMapping("/{playerId}/all-stats")
-    public List<PlayerMatchStatsDto> getAllMatchStats(@PathVariable int playerId) {
-        return playerService.getAllMatchStats(playerId);
+    public List<PlayerMatchStatsDto> getAllMatchStats(@PathVariable int playerId, Authentication authentication) {
+        Integer userId = authentication == null ? null : Integer.valueOf(authentication.getName());
+        return playerService.getAllMatchStats(playerId, userId);
     }
 
     @GetMapping("/squad-data")

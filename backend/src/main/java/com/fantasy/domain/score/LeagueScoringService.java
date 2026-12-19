@@ -67,7 +67,7 @@ public class LeagueScoringService {
 
     public PlayerScoreBreakdown calculatePlayerScore(ScorablePlayerStats stats,
                                                      LeagueEntity league) {
-        return calculatePlayerScore(stats, league, true);
+        return applyPointsAdjustment(calculatePlayerScore(stats, league, true), stats, league);
     }
 
     public PlayerScoreBreakdown calculateFixturePlayerScore(ScorablePlayerStats stats,
@@ -102,7 +102,18 @@ public class LeagueScoringService {
                 new PlayerScoreBreakdown.Line(label, totals[0], totals[1])
         ));
         int total = lines.stream().mapToInt(PlayerScoreBreakdown.Line::points).sum();
-        return new PlayerScoreBreakdown(total, lines);
+        return applyPointsAdjustment(new PlayerScoreBreakdown(total, lines), aggregateStats, league);
+    }
+
+    // A manual correction belongs to the week, even when it has multiple fixtures.
+    private PlayerScoreBreakdown applyPointsAdjustment(PlayerScoreBreakdown score,
+                                                        ScorablePlayerStats stats, LeagueEntity league) {
+        if (league == null) return score;
+        int adjustment = league.pointsAdjustment(stats.getPlayer().getId(), stats.getGameweek());
+        if (adjustment == 0) return score;
+        var lines = new ArrayList<>(score.lines());
+        addLine(lines, "Points adjustment", 1, adjustment);
+        return new PlayerScoreBreakdown(Math.addExact(score.totalPoints(), adjustment), lines);
     }
 
     public List<PlayerScoreBreakdown> calculatePlayerGameweekFixtureScores(

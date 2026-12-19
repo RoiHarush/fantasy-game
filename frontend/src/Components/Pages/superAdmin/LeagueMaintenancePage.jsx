@@ -16,6 +16,7 @@ import { useMaintenanceLeagues } from "../../../features/league/useLeague";
 import { Button } from "../../../shared/ui/Button";
 import SelectField from "../../../shared/ui/SelectField";
 import LeagueControlPage from "../Admin/LeagueControlPage";
+import PlayerPointsPanel from "./PlayerPointsPanel";
 
 function DraftMaintenancePanel({ league, gameweeks, currentGameweek, gameweeksLoading }) {
     const [draftTime, setDraftTime] = useState(null);
@@ -148,8 +149,10 @@ export default function LeagueMaintenancePage() {
 
             {selectedLeague && (
                 <>
+                    <PlayerPointsPanel key={`points-${selectedLeague.id}`} league={selectedLeague}
+                        gameweeks={gameweekState.gameweeks} loading={gameweekState.loading} error={gameweekState.error} />
                     <DraftMaintenancePanel
-                        key={selectedLeague.id}
+                        key={`draft-${selectedLeague.id}`}
                         league={selectedLeague}
                         gameweeks={gameweekState.gameweeks}
                         currentGameweek={gameweekState.currentGameweek}

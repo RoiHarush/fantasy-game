@@ -19,6 +19,18 @@ export function getAdminPlayers({ signal } = {}) {
     return apiRequest("/api/players", { signal });
 }
 
+function pointsPath({ leagueId, playerId, gameweek }) {
+    return `/api/admin/leagues/${leagueId}/players/${playerId}/points/${gameweek}`;
+}
+
+export function getPointsPreview(scope, signal) {
+    return apiRequest(pointsPath(scope), { signal });
+}
+
+export function savePlayerPoints({ expected, targetPoints }) {
+    return apiRequest(pointsPath(expected), { method: "PUT", body: { expected, targetPoints } });
+}
+
 export function runAdminAction({ endpoint, method, body }) {
     return apiRequest(endpoint, { method, body });
 }

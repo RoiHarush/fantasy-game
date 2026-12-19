@@ -331,7 +331,8 @@ public class PlayerService {
     }
 
 
-    public List<PlayerMatchStatsDto> getAllMatchStats(int playerId) {
+    public List<PlayerMatchStatsDto> getAllMatchStats(int playerId, Integer userId) {
+        var league = userId == null ? null : leagueRepo.findFirstByUsers_Id(userId).orElse(null);
         Player player = loadDomainPlayer(playerId);
         if (player == null) throw new RuntimeException("Player not found: " + playerId);
 
@@ -346,7 +347,7 @@ public class PlayerService {
                     playerId,
                     e.getGameweek()
             );
-            results.add(buildMatchStatsDto(player, e, fixtureStats, playerTeam, e.getGameweek(), 1, null));
+            results.add(buildMatchStatsDto(player, e, fixtureStats, playerTeam, e.getGameweek(), 1, league));
         }
         return results;
     }

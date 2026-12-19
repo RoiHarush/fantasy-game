@@ -120,7 +120,8 @@ public class LeagueCrownService {
         return calculateLeader(league, gameweek, squads);
     }
 
-    private void reconcileLeagueGameweek(LeagueEntity league, int gameweek) {
+    @Transactional
+    public void reconcileLeagueGameweek(LeagueEntity league, int gameweek) {
         List<UserSquadEntity> squads = leagueSquads(league, gameweek);
         if (squads.isEmpty()) return;
 

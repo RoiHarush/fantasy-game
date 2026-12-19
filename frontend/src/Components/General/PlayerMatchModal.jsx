@@ -50,6 +50,8 @@ export function PlayerMatchContent({ matchData, player, teamsById, onViewInfo })
     const fixtureMatches = matchData.fixtures?.length > 0 ? matchData.fixtures : [matchData];
     const isDoubleGameweek = fixtureMatches.length > 1;
     const aggregateTotal = findTotalLine(matchData.stats);
+    const adjustment = matchData.fixtures?.length
+        ? matchData.stats?.find(line => line.name === "Points adjustment") : null;
     const baseTotal = aggregateTotal?.points ?? fixtureMatches.reduce((sum, match) => sum + getMatchTotalPoints(match), 0);
     const captainMultiplier = matchData.captainMultiplier ?? (matchData.captain ? 2 : 1);
     const finalTotal = baseTotal * captainMultiplier;
@@ -79,7 +81,8 @@ export function PlayerMatchContent({ matchData, player, teamsById, onViewInfo })
                 <div className="flex shrink-0 items-center justify-between gap-3 border-b border-app-accent-border bg-app-accent-surface px-4 py-2.5 text-app-accent-foreground sm:px-6">
                     <span className="flex items-center gap-2 text-[0.65rem] font-black uppercase tracking-[0.12em]"><Trophy className="size-4" aria-hidden="true" /> Multiple fixtures</span>
                     <strong className="text-sm tabular-nums">
-                        {fixtureMatches.map((match) => getMatchTotalPoints(match) * captainMultiplier).join(" + ")} = {finalTotal}
+                        {fixtureMatches.map((match) => getMatchTotalPoints(match) * captainMultiplier).join(" + ")}
+                        {adjustment && ` ${adjustment.points > 0 ? "+" : "−"} ${Math.abs(adjustment.points) * captainMultiplier}`} = {finalTotal}
                     </strong>
                 </div>
             )}
@@ -95,6 +98,12 @@ export function PlayerMatchContent({ matchData, player, teamsById, onViewInfo })
                     />
                 ))}
 
+                {adjustment && (
+                    <div className="flex justify-between rounded-xl bg-app-surface-muted p-3 text-sm font-bold">
+                        <span>Gameweek points adjustment</span>
+                        <span>{adjustment.points > 0 ? "+" : ""}{adjustment.points}</span>
+                    </div>
+                )}
                 {captainMultiplier > 1 && (
                     <div className="flex items-center justify-between gap-3 rounded-2xl border border-app-accent-border bg-app-accent-surface px-4 py-3 text-sm text-app-accent-foreground">
                         <span className="flex items-center gap-2 font-bold">

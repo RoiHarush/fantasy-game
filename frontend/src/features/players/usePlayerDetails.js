@@ -1,13 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../../Context/AuthContext";
 
 import { queryKeys } from "../../lib/query/keys";
 import { getPlayerMatchStats, getPlayerStats } from "./api";
 
 export function usePlayerStats(playerId) {
+    const { user } = useAuth();
     return useQuery({
-        queryKey: queryKeys.playerStats(playerId),
+        queryKey: [...queryKeys.playerStats(playerId), user?.leagueId ?? "no-league"],
         queryFn: ({ signal }) => getPlayerStats(playerId, { signal }),
         enabled: Boolean(playerId),
         staleTime: 5 * 60_000,
