@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpMethod;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
@@ -72,7 +73,10 @@ public class LiveScoreManager {
             String url = LIVE_API_URL.replace("{event_id}", String.valueOf(gameweekId));
             JsonNode root;
             try {
-                root = mapper.readTree(restTemplate.getForObject(url, String.class));
+                root = restTemplate.execute(url, HttpMethod.GET, null, response -> mapper.readTree(response.getBody()));
+                if (root == null || !root.path("elements").isArray()) {
+                    throw new IllegalArgumentException("Missing live player data");
+                }
             } catch (Exception exception) {
                 throw new IllegalStateException("Invalid live-score response for GW " + gameweekId, exception);
             }
@@ -99,7 +103,6 @@ public class LiveScoreManager {
 
                 PlayerEntity playerEntity = playersById.get(playerId);
                 if (playerEntity == null) continue;
-                Player domainPlayer = PlayerMapper.toDomain(playerEntity, null);
 
                 RawGameStats rawStats = parseRawStats(apiStats);
                 List<PlayerFixtureStatsEntity> currentPlayerFixtureStats = new ArrayList<>();
@@ -143,8 +146,8 @@ public class LiveScoreManager {
                     dbStats.setPlayer(playerRepository.getReferenceById(playerId));
                     dbStats.setGameweek(gameweekId);
 
-                    Integer opponentId = teamToOpponentMap.get(domainPlayer.getTeamId());
-                    Boolean wasHome = teamToWasHomeMap.get(domainPlayer.getTeamId());
+                    Integer opponentId = teamToOpponentMap.get(playerEntity.getTeamId());
+                    Boolean wasHome = teamToWasHomeMap.get(playerEntity.getTeamId());
 
                     if (opponentId != null) {
                         dbStats.setOpponentTeamId(opponentId);
@@ -161,9 +164,9 @@ public class LiveScoreManager {
                     statsUpdater.update(dbStats, rawStats);
 
                     // אופציונלי: לוודא שגם בעדכון קיים היריבה מעודכנת (למקרה שהיה 0 קודם)
-                    if (dbStats.getOpponentTeamId() == 0 && teamToOpponentMap.containsKey(domainPlayer.getTeamId())) {
-                        dbStats.setOpponentTeamId(teamToOpponentMap.get(domainPlayer.getTeamId()));
-                        dbStats.setWasHome(teamToWasHomeMap.get(domainPlayer.getTeamId()));
+                    if (dbStats.getOpponentTeamId() == 0 && teamToOpponentMap.containsKey(playerEntity.getTeamId())) {
+                        dbStats.setOpponentTeamId(teamToOpponentMap.get(playerEntity.getTeamId()));
+                        dbStats.setWasHome(teamToWasHomeMap.get(playerEntity.getTeamId()));
                     }
 
                 }
@@ -180,7 +183,6 @@ public class LiveScoreManager {
 
                 if (aggregateChanged) {
                     statsToUpdate.add(dbStats);
-                    domainPlayer.getPointsByGameweek().put(gameweekId, dbStats.getTotalPoints());
 
                     PlayerPointsEntity pointEntity = pointsRepository
                             .findByPlayer_IdAndGameweek(playerId, gameweekId)

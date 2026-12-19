@@ -50,12 +50,12 @@ class NotificationRouterTest {
     @Test
     void inactiveUserGetsPushWithoutWebsocketToast() {
         when(presence.isActive(7)).thenReturn(false);
-        when(push.send(eq(7), any())).thenReturn(true);
+        when(push.deliver(eq(7), any())).thenReturn(WebPushSender.Outcome.PUSH);
         NotificationEvent event = event(NotificationAudiencePolicy.TOAST_WHEN_ACTIVE_PUSH_WHEN_INACTIVE);
 
         router.route(7, event);
 
-        verify(push).send(7, event);
+        verify(push).deliver(7, event);
         verifyNoInteractions(messaging);
         assertSavedChannel("PUSH");
     }
@@ -74,14 +74,22 @@ class NotificationRouterTest {
     @Test
     void inactiveSourceUserCanStillReceiveTheDevicePush() {
         when(presence.isActive(7)).thenReturn(false);
-        when(push.send(7, event(NotificationAudiencePolicy.TOAST_WHEN_ACTIVE_PUSH_WHEN_INACTIVE))).thenReturn(true);
+        when(push.deliver(eq(7), any())).thenReturn(WebPushSender.Outcome.PUSH);
         NotificationEvent event = event(NotificationAudiencePolicy.TOAST_WHEN_ACTIVE_PUSH_WHEN_INACTIVE);
 
         router.route(7, event, true);
 
-        verify(push).send(7, event);
+        verify(push).deliver(7, event);
         verifyNoInteractions(messaging);
         assertSavedChannel("PUSH");
+    }
+
+    @Test
+    void rejectedPushIsNotReportedAsMissingSubscription() {
+        var event = event(NotificationAudiencePolicy.PUSH_WHEN_INACTIVE_ONLY);
+        when(push.deliver(7, event)).thenReturn(WebPushSender.Outcome.PUSH_REJECTED);
+        router.route(7, event);
+        assertSavedChannel("PUSH_REJECTED");
     }
 
     @Test

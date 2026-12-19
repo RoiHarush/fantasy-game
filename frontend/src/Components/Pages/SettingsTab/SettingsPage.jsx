@@ -225,6 +225,7 @@ function SettingsForm({ user, updateUser, readOnly = false }) {
                         <div className="flex flex-col items-start gap-3">
                             <p className="text-sm leading-6 text-app-muted">
                                 {notifications.pushState === "enabled" && "Notifications are enabled on this device."}
+                                {notifications.pushState === "renew" && "Renew notifications to reconnect this device to league alerts."}
                                 {notifications.pushState === "disabled" && "Notifications are currently disabled on this device."}
                                 {notifications.pushState === "blocked" && "Notifications are blocked. Enable them in your browser settings first."}
                                 {notifications.pushState === "unsupported" && "This browser does not support PWA push notifications."}
@@ -241,7 +242,7 @@ function SettingsForm({ user, updateUser, readOnly = false }) {
                                     onClick={() => notifications.enable().catch((error) => setMessage({ type: "error", text: error.message }))}
                                 >
                                     <Bell className="size-4" aria-hidden="true" />
-                                    Enable notifications
+                                    {notifications.pushState === "renew" ? "Renew notifications" : "Enable notifications"}
                                 </Button>
                             )}
                             <p className="text-xs leading-5 text-app-muted">

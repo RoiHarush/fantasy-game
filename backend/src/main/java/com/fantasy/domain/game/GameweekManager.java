@@ -158,8 +158,7 @@ public class GameweekManager {
             return;
         }
 
-        Map<Integer, Integer> minutesMap = statsRepo.findAll().stream()
-                .filter(s -> s.getGameweek() == gameweekId)
+        Map<Integer, Integer> minutesMap = statsRepo.findByGameweek(gameweekId).stream()
                 .collect(Collectors.toMap(
                         s -> s.getPlayer().getId(),
                         PlayerGameweekStatsEntity::getMinutesPlayed,

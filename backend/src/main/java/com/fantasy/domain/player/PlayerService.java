@@ -157,26 +157,9 @@ public class PlayerService {
     }
 
     private Map<Integer, Integer> calculateLeaguePoints(LeagueEntity scoringLeague) {
-        Map<Integer, Map<Integer, List<PlayerFixtureStatsEntity>>> fixtureStatsByPlayerAndGameweek =
-                fixtureStatsRepo.findAll().stream().collect(Collectors.groupingBy(
-                        stats -> stats.getPlayer().getId(),
-                        Collectors.groupingBy(PlayerFixtureStatsEntity::getGameweek)
-                ));
-        Map<Integer, Integer> leaguePointsByPlayer = new HashMap<>();
-        for (PlayerGameweekStatsEntity stats : statsRepo.findAll()) {
-            leaguePointsByPlayer.merge(
-                    stats.getPlayer().getId(),
-                    leagueScoringService.calculatePlayerGameweekPoints(
-                            stats,
-                            fixtureStatsByPlayerAndGameweek
-                                    .getOrDefault(stats.getPlayer().getId(), Map.of())
-                                    .getOrDefault(stats.getGameweek(), List.of()),
-                            scoringLeague
-                    ),
-                    Integer::sum
-            );
+        try (var rows = statsRepo.streamSeasonScores()) {
+            return SeasonScoreRow.totals(rows, leagueScoringService, scoringLeague);
         }
-        return leaguePointsByPlayer;
     }
 
     private Map<Integer, PlayerOwnership> loadLeagueOwnership(Integer requestingUserId) {

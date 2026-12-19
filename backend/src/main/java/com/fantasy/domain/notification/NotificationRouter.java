@@ -63,7 +63,7 @@ public class NotificationRouter {
             messagingTemplate.convertAndSendToUser(String.valueOf(userId), "/queue/notifications", event);
             channel = "WEBSOCKET";
         } else if (!active) {
-            channel = webPushSender.send(userId, event) ? "PUSH" : "NO_SUBSCRIPTION";
+            channel = webPushSender.deliver(userId, event).name();
         } else {
             channel = "ACTIVE_UI_ONLY";
         }

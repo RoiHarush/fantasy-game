@@ -10,7 +10,6 @@ import com.fantasy.domain.team.UserSquadEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +17,7 @@ import java.util.Objects;
 
 @Service
 public class LeagueScoringService {
+    private static final Map<String, Integer> DEFAULT_RULES = Map.copyOf(LeagueScoringRules.defaults());
 
     public int calculateSquadPoints(LeagueEntity league,
                                     UserSquadEntity squad,
@@ -75,14 +75,14 @@ public class LeagueScoringService {
         return calculatePlayerScore(stats, league, false);
     }
 
-    public int calculatePlayerGameweekPoints(PlayerGameweekStatsEntity aggregateStats,
-                                             List<PlayerFixtureStatsEntity> fixtureStats,
+    public int calculatePlayerGameweekPoints(ScorablePlayerStats aggregateStats,
+                                             List<? extends ScorablePlayerStats> fixtureStats,
                                              LeagueEntity league) {
         return calculatePlayerGameweekScore(aggregateStats, fixtureStats, league).totalPoints();
     }
 
-    public PlayerScoreBreakdown calculatePlayerGameweekScore(PlayerGameweekStatsEntity aggregateStats,
-                                                             List<PlayerFixtureStatsEntity> fixtureStats,
+    public PlayerScoreBreakdown calculatePlayerGameweekScore(ScorablePlayerStats aggregateStats,
+                                                             List<? extends ScorablePlayerStats> fixtureStats,
                                                              LeagueEntity league) {
         if (fixtureStats == null || fixtureStats.isEmpty()) {
             return calculatePlayerScore(aggregateStats, league);
@@ -106,8 +106,8 @@ public class LeagueScoringService {
     }
 
     public List<PlayerScoreBreakdown> calculatePlayerGameweekFixtureScores(
-            PlayerGameweekStatsEntity aggregateStats,
-            List<PlayerFixtureStatsEntity> fixtureStats,
+            ScorablePlayerStats aggregateStats,
+            List<? extends ScorablePlayerStats> fixtureStats,
             LeagueEntity league) {
         if (fixtureStats == null || fixtureStats.isEmpty()) return List.of();
 
@@ -121,13 +121,13 @@ public class LeagueScoringService {
         int assistAdjustment = league.effectiveAssists(
                 aggregateStats.getPlayer().getId(),
                 aggregateStats.getGameweek(),
-                aggregateStats.getAssists()
-        ) - aggregateStats.getAssists();
+                aggregateStats.weeklyAssists()
+        ) - aggregateStats.weeklyAssists();
         int penaltyAdjustment = league.effectivePenaltiesConceded(
                 aggregateStats.getPlayer().getId(),
                 aggregateStats.getGameweek(),
-                aggregateStats.getPenaltiesConceded()
-        ) - aggregateStats.getPenaltiesConceded();
+                aggregateStats.weeklyPenalties()
+        ) - aggregateStats.weeklyPenalties();
 
         scores = adjustFixtureLineCount(
                 scores,
@@ -184,9 +184,10 @@ public class LeagueScoringService {
             addLine(lines, "Clean sheets", 1, cleanSheetPoints);
         }
 
-        if (stats.getGoalsConceded() >= 3
+        int goalsConcededForScoring = stats.getGoalsConcededForScoring();
+        if (goalsConcededForScoring >= 3
                 && (position == PlayerPosition.GOALKEEPER || position == PlayerPosition.DEFENDER)) {
-            int extraGoals = stats.getGoalsConceded() - 2;
+            int extraGoals = goalsConcededForScoring - 2;
             addCountedLine(
                     lines,
                     "Goals conceded",
@@ -223,6 +224,7 @@ public class LeagueScoringService {
                                                               String label,
                                                               int delta,
                                                               int pointsPerEvent) {
+        if (delta == 0) return source;
         List<List<PlayerScoreBreakdown.Line>> fixtureLines = new ArrayList<>();
         source.forEach(score -> fixtureLines.add(new ArrayList<>(score.lines())));
 
@@ -294,7 +296,7 @@ public class LeagueScoringService {
     }
 
     private boolean isCleanSheetEligible(ScorablePlayerStats stats) {
-        return stats.getGoalsConceded() == 0 && stats.getMinutesPlayed() >= 30;
+        return stats.getGoalsConcededForScoring() == 0 && stats.getMinutesPlayed() >= 30;
     }
 
     private int cleanSheetPoints(ScorablePlayerStats stats,
@@ -307,17 +309,16 @@ public class LeagueScoringService {
     }
 
     private int rule(Map<String, Integer> rules, String type, PlayerPosition position) {
-        return rules.getOrDefault(
-                type + "." + position.name(),
-                rules.getOrDefault(type + ".ALL", 0)
-        );
+        // Preserve the merged map's precedence: a position-specific default
+        // still takes priority over a league's generic ALL rule.
+        String specific = type + "." + position.name();
+        Integer points = rules.getOrDefault(specific, DEFAULT_RULES.get(specific));
+        if (points != null) return points;
+        String generic = type + ".ALL";
+        return rules.getOrDefault(generic, DEFAULT_RULES.getOrDefault(generic, 0));
     }
 
     private Map<String, Integer> effectiveRules(LeagueEntity league) {
-        Map<String, Integer> rules = new HashMap<>(LeagueScoringRules.defaults());
-        if (league != null && league.getScoringRules() != null) {
-            rules.putAll(league.getScoringRules());
-        }
-        return rules;
+        return league == null || league.getScoringRules() == null ? DEFAULT_RULES : league.getScoringRules();
     }
 }

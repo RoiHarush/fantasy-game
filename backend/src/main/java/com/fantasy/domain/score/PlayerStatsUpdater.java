@@ -15,6 +15,7 @@ public class PlayerStatsUpdater {
     }
 
     public void update(PlayerGameweekStatsEntity target, RawGameStats raw) {
+        updateRedCardSnapshot(target, raw);
         target.setMinutesPlayed(raw.minutes());
         target.setGoals(raw.goals());
         target.setAssists(raw.assists());
@@ -28,15 +29,17 @@ public class PlayerStatsUpdater {
         target.setOpponentTeamId(raw.opponentTeamId());
         target.setWasHome(raw.wasHome());
 
-        boolean cleanSheet30 = raw.goalsConceded() == 0 && raw.minutes() >= 30;
+        int goalsConcededForScoring = target.getGoalsConcededForScoring();
+        boolean cleanSheet30 = goalsConcededForScoring == 0 && raw.minutes() >= 30;
         target.setCleanSheet(cleanSheet30);
         target.setCleanSheet30(cleanSheet30);
-        target.setCleanSheet45(raw.goalsConceded() == 0 && raw.minutes() >= 46);
-        target.setCleanSheet60(raw.goalsConceded() == 0 && raw.minutes() >= 60);
+        target.setCleanSheet45(goalsConcededForScoring == 0 && raw.minutes() >= 46);
+        target.setCleanSheet60(goalsConcededForScoring == 0 && raw.minutes() >= 60);
         target.setTotalPoints(leagueScoringService.calculatePlayerPoints(target, null));
     }
 
     public void update(PlayerFixtureStatsEntity target, RawGameStats raw) {
+        updateRedCardSnapshot(target, raw);
         target.setMinutesPlayed(raw.minutes());
         target.setGoals(raw.goals());
         target.setAssists(raw.assists());
@@ -50,5 +53,21 @@ public class PlayerStatsUpdater {
         target.setOpponentTeamId(raw.opponentTeamId());
         target.setWasHome(raw.wasHome());
         target.setTotalPoints(leagueScoringService.calculateFixturePlayerScore(target, null).totalPoints());
+    }
+
+    private void updateRedCardSnapshot(PlayerGameweekStatsEntity target, RawGameStats raw) {
+        if (raw.redCards() == 0) {
+            target.setGoalsConcededAtRedCard(null);
+        } else if (target.getRedCards() == 0 && target.getGoalsConcededAtRedCard() == null) {
+            target.setGoalsConcededAtRedCard(raw.goalsConceded());
+        }
+    }
+
+    private void updateRedCardSnapshot(PlayerFixtureStatsEntity target, RawGameStats raw) {
+        if (raw.redCards() == 0) {
+            target.setGoalsConcededAtRedCard(null);
+        } else if (target.getRedCards() == 0 && target.getGoalsConcededAtRedCard() == null) {
+            target.setGoalsConcededAtRedCard(raw.goalsConceded());
+        }
     }
 }

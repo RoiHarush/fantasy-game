@@ -26,6 +26,20 @@ function base64UrlToUint8Array(value) {
     return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
+async function currentServerKey() {
+    const { publicKey } = await getPushPublicKey();
+    const key = base64UrlToUint8Array(publicKey.trim());
+    if (key.length !== 65 || key[0] !== 4) throw new Error("Invalid push configuration.");
+    return key;
+}
+
+function needsRenewal(subscription, key) {
+    const previous = subscription?.options?.applicationServerKey;
+    if (!previous) return false; // Older browsers may not expose the key.
+    const bytes = new Uint8Array(previous);
+    return bytes.length !== key.length || bytes.some((byte, index) => byte !== key[index]);
+}
+
 export async function enablePushForCurrentDevice() {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         throw new Error("Push notifications are not supported on this device.");
@@ -37,11 +51,19 @@ export async function enablePushForCurrentDevice() {
             : "Notification permission was not granted.");
     }
     const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-    const { publicKey } = await getPushPublicKey();
-    const existing = await registration.pushManager.getSubscription();
+    const key = await currentServerKey();
+    let existing = await registration.pushManager.getSubscription();
+    if (needsRenewal(existing, key)) {
+        // Only replace a mismatched subscription on an explicit enable/renew action.
+        if (!await existing.unsubscribe()) {
+            throw new Error("Could not renew this subscription. Please try again.");
+        }
+        await deletePushSubscription(existing.endpoint);
+        existing = null;
+    }
     const subscription = existing ?? await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: base64UrlToUint8Array(publicKey),
+        applicationServerKey: key,
     });
     await savePushSubscription(subscription);
     return subscription;
@@ -63,7 +85,14 @@ export async function getCurrentPushState() {
     }
     if (Notification.permission === "denied") return "blocked";
     const registration = await navigator.serviceWorker.getRegistration("/");
-    return await registration?.pushManager?.getSubscription() ? "enabled" : "disabled";
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (!subscription) return "disabled";
+    if (subscription.options?.applicationServerKey) {
+        // A temporary key lookup failure is not evidence of a stale subscription.
+        const key = await currentServerKey().catch(() => null);
+        if (key && needsRenewal(subscription, key)) return "renew";
+    }
+    return "enabled";
 }
 
 export async function syncExistingPushSubscription() {

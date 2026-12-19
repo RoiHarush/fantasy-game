@@ -17,7 +17,7 @@ public class PushSubscriptionController {
             PushSubscriptionService service,
             @Value("${app.web-push.vapid.public-key:}") String publicKey) {
         this.service = service;
-        this.publicKey = publicKey;
+        this.publicKey = publicKey == null ? "" : publicKey.trim();
     }
 
     @GetMapping("/public-key")

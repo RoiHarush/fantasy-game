@@ -26,7 +26,8 @@ export function NotificationProvider({ children }) {
         let active = true;
         getCurrentPushState()
             .then((state) => {
-                if (active) setPushState(state);
+                if (!active) return null;
+                setPushState(state);
                 if (state === "enabled" && user?.id) return syncExistingPushSubscription();
                 return null;
             })

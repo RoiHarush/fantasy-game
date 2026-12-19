@@ -10,8 +10,10 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.security.GeneralSecurityException;
+import java.net.URI;
 import java.security.Security;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -26,6 +28,9 @@ public class WebPushSender {
     private final ObjectMapper objectMapper;
     private final PushService pushService;
 
+    enum Outcome { PUSH, NO_SUBSCRIPTION, PUSH_REJECTED, PUSH_FAILED }
+
+    @Autowired
     public WebPushSender(
             PushSubscriptionRepository repository,
             ObjectMapper objectMapper,
@@ -33,14 +38,22 @@ public class WebPushSender {
             @Value("${app.web-push.vapid.private-key:}") String privateKey,
             @Value("${app.web-push.vapid.subject:mailto:admin@example.com}") String subject
     ) throws GeneralSecurityException {
+        this(repository, objectMapper, configuredService(publicKey, privateKey, subject));
+    }
+
+    WebPushSender(PushSubscriptionRepository repository, ObjectMapper objectMapper, PushService pushService) {
         this.repository = repository;
         this.objectMapper = objectMapper;
+        this.pushService = pushService;
+    }
+
+    private static PushService configuredService(String publicKey, String privateKey, String subject)
+            throws GeneralSecurityException {
         if (publicKey == null || publicKey.isBlank() || privateKey == null || privateKey.isBlank()) {
-            this.pushService = null;
-        } else {
-            registerBouncyCastleProvider();
-            this.pushService = new PushService(publicKey, privateKey, subject);
+            return null;
         }
+        registerBouncyCastleProvider();
+        return new PushService(publicKey.trim(), privateKey.trim(), subject.trim());
     }
 
     private static void registerBouncyCastleProvider() {
@@ -50,13 +63,17 @@ public class WebPushSender {
     }
 
     public boolean send(int userId, NotificationEvent event) {
+        return deliver(userId, event) == Outcome.PUSH;
+    }
+
+    Outcome deliver(int userId, NotificationEvent event) {
         if (pushService == null) {
             log.debug("Push delivery skipped because VAPID is not configured: eventId={}", event.eventId());
-            return false;
+            return Outcome.NO_SUBSCRIPTION;
         }
 
         String payload = payload(event);
-        boolean delivered = false;
+        Outcome outcome = Outcome.NO_SUBSCRIPTION;
         List<PushSubscriptionEntity> changedSubscriptions = new ArrayList<>();
         for (PushSubscriptionEntity subscription : repository.findAllByUser_IdAndDisabledAtIsNull(userId)) {
             try {
@@ -72,26 +89,41 @@ public class WebPushSender {
                 if (status >= 200 && status < 300) {
                     subscription.setLastSuccessAt(LocalDateTime.now());
                     changedSubscriptions.add(subscription);
-                    delivered = true;
+                    outcome = Outcome.PUSH;
                 } else if (status == 404 || status == 410) {
                     subscription.setDisabledAt(LocalDateTime.now());
                     changedSubscriptions.add(subscription);
                 } else {
-                    log.warn("Push provider rejected event: eventId={}, status={}", event.eventId(), status);
+                    // A 403 can also be a server configuration problem. Keep the subscription
+                    // usable and continue to other devices without retrying this event.
+                    if (outcome != Outcome.PUSH) outcome = Outcome.PUSH_REJECTED;
+                    log.warn("Push provider rejected event: eventId={}, subscriptionId={}, provider={}, status={}",
+                            event.eventId(), subscription.getId(), provider(subscription.getEndpoint()), status);
                 }
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
+                if (outcome == Outcome.NO_SUBSCRIPTION) outcome = Outcome.PUSH_FAILED;
                 log.warn("Push delivery was interrupted: eventId={}, subscriptionId={}",
                         event.eventId(), subscription.getId(), exception);
+                break;
             } catch (Exception exception) {
-                log.warn("Push delivery failed: eventId={}, subscriptionId={}",
-                        event.eventId(), subscription.getId(), exception);
+                if (outcome == Outcome.NO_SUBSCRIPTION) outcome = Outcome.PUSH_FAILED;
+                log.warn("Push delivery failed: eventId={}, subscriptionId={}, cause={}",
+                        event.eventId(), subscription.getId(), exception.getClass().getSimpleName());
             }
         }
         if (!changedSubscriptions.isEmpty()) {
             repository.saveAll(changedSubscriptions);
         }
-        return delivered;
+        return outcome;
+    }
+
+    private static String provider(String endpoint) {
+        String host = URI.create(endpoint).getHost();
+        if ("fcm.googleapis.com".equals(host)) return "FCM";
+        if ("web.push.apple.com".equals(host)) return "Apple";
+        if (host != null && host.endsWith(".push.services.mozilla.com")) return "Mozilla";
+        return "other";
     }
 
     private String payload(NotificationEvent event) {

@@ -23,6 +23,7 @@ public class PlayerGameweekStatsEntity implements ScorablePlayerStats {
     private int goals;
     private int assists;
     private int goalsConceded;
+    private Integer goalsConcededAtRedCard;
     private boolean cleanSheet;
 
     private boolean cleanSheet30;
@@ -69,6 +70,11 @@ public class PlayerGameweekStatsEntity implements ScorablePlayerStats {
 
     public int getGoalsConceded() { return goalsConceded; }
     public void setGoalsConceded(int goalsConceded) { this.goalsConceded = goalsConceded; }
+
+    public Integer getGoalsConcededAtRedCard() { return goalsConcededAtRedCard; }
+    public void setGoalsConcededAtRedCard(Integer goalsConcededAtRedCard) {
+        this.goalsConcededAtRedCard = goalsConcededAtRedCard;
+    }
 
     public boolean isCleanSheet() { return cleanSheet; }
     public void setCleanSheet(boolean cleanSheet) { this.cleanSheet = cleanSheet; }

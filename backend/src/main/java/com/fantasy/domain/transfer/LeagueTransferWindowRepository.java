@@ -8,8 +8,17 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface LeagueTransferWindowRepository extends JpaRepository<LeagueTransferWindowEntity, Long> {
+
+    @Query("""
+            select userId from LeagueTransferWindowEntity w join w.automaticUserIds userId
+            where w.league.id = :leagueId and w.gameWeek.id = :gameweekId and w.windowType = :type
+            """)
+    Set<Integer> findAutomaticUserIds(@Param("leagueId") long leagueId,
+                                      @Param("gameweekId") int gameweekId,
+                                      @Param("type") TransferWindowType type);
 
     Optional<LeagueTransferWindowEntity> findByLeague_IdAndGameWeek_IdAndWindowType(
             Long leagueId,

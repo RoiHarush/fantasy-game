@@ -7,6 +7,7 @@ import com.fantasy.domain.player.PlayerEntity;
 import com.fantasy.domain.player.PlayerFixtureStatsEntity;
 import com.fantasy.domain.player.PlayerGameweekStatsEntity;
 import com.fantasy.domain.player.PlayerPosition;
+import com.fantasy.domain.player.RawGameStats;
 import com.fantasy.domain.team.UserSquadEntity;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class LeagueScoringServiceTest {
 
     private final LeagueScoringService scoringService = new LeagueScoringService();
+
+    @Test
+    void partialLeagueRulesRetainPositionPrecedenceAndDoNotLeakAcrossCalls() {
+        LeagueEntity league = new LeagueEntity();
+        league.setScoringRules(Map.of("GOAL.ALL", 99, "ASSIST.ALL", 7, "PLAYED.DEFENDER", 3));
+        var stats = stats(1, PlayerPosition.DEFENDER);
+        stats.setStarted(true);
+        stats.setMinutesPlayed(10);
+        stats.setGoals(1);
+        stats.setAssists(1);
+        assertEquals(16, scoringService.calculatePlayerPoints(stats, league));
+        assertEquals(11, scoringService.calculatePlayerPoints(stats, null));
+    }
 
     @Test
     void appliesLeagueRuleOverridesAndCaptainMultiplier() {
@@ -168,6 +182,60 @@ class LeagueScoringServiceTest {
     }
 
     @Test
+    void redCardKeepsCleanSheetEarnedBeforeLaterGoals() {
+        PlayerEntity player = new PlayerEntity();
+        player.setId(41);
+        player.setPosition(PlayerPosition.DEFENDER);
+        PlayerFixtureStatsEntity stats = fixtureStats(player, 801, 8);
+        PlayerStatsUpdater updater = new PlayerStatsUpdater(scoringService);
+
+        updater.update(stats, rawStats(64, 0, 0));
+        updater.update(stats, rawStats(65, 0, 1));
+        updater.update(stats, rawStats(65, 2, 1));
+
+        PlayerScoreBreakdown score = scoringService.calculateFixturePlayerScore(stats, null);
+
+        assertEquals(0, stats.getGoalsConcededAtRedCard());
+        assertEquals(2, stats.getGoalsConceded());
+        assertEquals(1, score.totalPoints()); // 2 played + 4 clean sheet - 5 red card
+        assertEquals(4, pointsFor(score, "Clean sheets"));
+        assertEquals(-5, pointsFor(score, "Red cards"));
+        assertFalse(score.lines().stream().anyMatch(line -> line.label().equals("Goals conceded")));
+    }
+
+    @Test
+    void redCardDoesNotCreateCleanSheetWhenGoalWasConcededBeforeDismissal() {
+        PlayerEntity player = new PlayerEntity();
+        player.setId(42);
+        player.setPosition(PlayerPosition.DEFENDER);
+        PlayerFixtureStatsEntity stats = fixtureStats(player, 802, 8);
+        PlayerStatsUpdater updater = new PlayerStatsUpdater(scoringService);
+
+        updater.update(stats, rawStats(50, 1, 0));
+        updater.update(stats, rawStats(65, 1, 1));
+        updater.update(stats, rawStats(65, 2, 1));
+
+        PlayerScoreBreakdown score = scoringService.calculateFixturePlayerScore(stats, null);
+
+        assertEquals(1, stats.getGoalsConcededAtRedCard());
+        assertEquals(-3, score.totalPoints()); // 2 played - 5 red card
+        assertFalse(score.lines().stream().anyMatch(line -> line.label().equals("Clean sheets")));
+    }
+
+    @Test
+    void finalOnlyRedCardDataKeepsConservativeOfficialResult() {
+        PlayerEntity player = new PlayerEntity();
+        player.setId(43);
+        player.setPosition(PlayerPosition.DEFENDER);
+        PlayerFixtureStatsEntity stats = fixtureStats(player, 803, 8);
+
+        new PlayerStatsUpdater(scoringService).update(stats, rawStats(90, 1, 1));
+
+        assertEquals(1, stats.getGoalsConcededAtRedCard());
+        assertEquals(-3, scoringService.calculateFixturePlayerScore(stats, null).totalPoints());
+    }
+
+    @Test
     void appliesLeagueSpecificPositionAndAssistCorrection() {
         LeagueEntity league = new LeagueEntity();
         league.setScoringRules(new HashMap<>(LeagueScoringRules.defaults()));
@@ -287,6 +355,30 @@ class LeagueScoringServiceTest {
         PlayerGameweekStatsEntity stats = stats(100 + position.ordinal(), position);
         stats.setGoals(1);
         assertEquals(expectedPoints, scoringService.calculatePlayerPoints(stats, null));
+    }
+
+    private RawGameStats rawStats(int minutes, int goalsConceded, int redCards) {
+        return new RawGameStats(
+                minutes,
+                0,
+                0,
+                goalsConceded,
+                0,
+                redCards,
+                0,
+                0,
+                0,
+                true,
+                0,
+                false
+        );
+    }
+
+    private int pointsFor(PlayerScoreBreakdown score, String label) {
+        return score.lines().stream()
+                .filter(line -> line.label().equals(label))
+                .mapToInt(PlayerScoreBreakdown.Line::points)
+                .sum();
     }
 
     private PlayerGameweekStatsEntity stats(int playerId, PlayerPosition position) {

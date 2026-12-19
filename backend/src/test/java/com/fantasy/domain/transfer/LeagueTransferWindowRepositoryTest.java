@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -56,11 +57,18 @@ class LeagueTransferWindowRepositoryTest {
         window.setWindowType(TransferWindowType.TRANSFER);
         window.setTurnOrder(List.of(admin.getId(), admin.getId()));
         window.open(List.of());
+        window.setAutomaticForUser(admin.getId(), true);
         entityManager.persistAndFlush(window);
 
         window.advanceTurn();
         entityManager.flush();
         entityManager.clear();
+
+        var exclusions = repository.findAutomaticUserIds(league.getId(), 4, TransferWindowType.TRANSFER);
+        entityManager.clear();
+        assertEquals(Set.of(admin.getId()), exclusions);
+        assertEquals(Set.of(), repository.findAutomaticUserIds(league.getId(), 5, TransferWindowType.TRANSFER));
+        assertEquals(Set.of(), repository.findAutomaticUserIds(league.getId(), 4, TransferWindowType.DRAFT));
 
         LeagueTransferWindowEntity reloaded = repository
                 .findByLeagueAndStatusForUpdate(league.getId(), TransferWindowStatus.OPEN)

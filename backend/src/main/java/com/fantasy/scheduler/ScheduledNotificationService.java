@@ -7,7 +7,6 @@ import com.fantasy.domain.notification.LeagueNotificationRequestedEvent;
 import com.fantasy.domain.notification.NotificationDeliveryRepository;
 import com.fantasy.domain.notification.NotificationEvents;
 import com.fantasy.domain.transfer.DraftType;
-import com.fantasy.domain.transfer.LeagueTransferWindowEntity;
 import com.fantasy.domain.transfer.LeagueTransferWindowRepository;
 import com.fantasy.domain.transfer.TransferWindowType;
 import org.springframework.context.ApplicationEventPublisher;
@@ -116,13 +115,7 @@ public class ScheduledNotificationService {
     }
 
     private java.util.Set<Integer> transferNotificationExclusions(long leagueId, int gameweekId) {
-        return transferWindowRepository.findByLeague_IdAndGameWeek_IdAndWindowType(
-                        leagueId,
-                        gameweekId,
-                        TransferWindowType.TRANSFER
-                )
-                .map(LeagueTransferWindowEntity::getAutomaticUserIds)
-                .orElseGet(java.util.Set::of);
+        return transferWindowRepository.findAutomaticUserIds(leagueId, gameweekId, TransferWindowType.TRANSFER);
     }
 
     private record LeagueUser(long leagueId, int userId) {}

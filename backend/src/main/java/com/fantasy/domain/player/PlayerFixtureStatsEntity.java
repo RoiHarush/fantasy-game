@@ -29,6 +29,7 @@ public class PlayerFixtureStatsEntity implements ScorablePlayerStats {
     private int goals;
     private int assists;
     private int goalsConceded;
+    private Integer goalsConcededAtRedCard;
     private int yellowCards;
     private int redCards;
     private int penaltiesSaved;
@@ -57,6 +58,10 @@ public class PlayerFixtureStatsEntity implements ScorablePlayerStats {
     public void setAssists(int assists) { this.assists = assists; }
     public int getGoalsConceded() { return goalsConceded; }
     public void setGoalsConceded(int goalsConceded) { this.goalsConceded = goalsConceded; }
+    public Integer getGoalsConcededAtRedCard() { return goalsConcededAtRedCard; }
+    public void setGoalsConcededAtRedCard(Integer goalsConcededAtRedCard) {
+        this.goalsConcededAtRedCard = goalsConcededAtRedCard;
+    }
     public int getYellowCards() { return yellowCards; }
     public void setYellowCards(int yellowCards) { this.yellowCards = yellowCards; }
     public int getRedCards() { return redCards; }
